@@ -1,0 +1,4 @@
+BoardKai 為全字庫正楷體 TW-Kai-98_1.ttf 的網頁版本，保留基本多文種平面字元，轉為 WOFF2 並更改內部字型名稱。
+來源：數位發展部，CNS11643 中文標準交換碼全字庫網站 https://www.cns11643.gov.tw/
+資料集 https://data.gov.tw/dataset/5961
+依政府資料開放授權條款第 1 版使用 https://data.gov.tw/license

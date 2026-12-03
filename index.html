@@ -1,5 +1,5 @@
 <!doctype html><html lang="zh-HK"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#264e40"><link rel="icon" href="data:,"><title>輔導及正向教育壁報｜大埔舊墟公立學校</title><link rel="stylesheet" href="style.css"></head><body>
-<header><div class="wrap mast"><span class="school">大埔舊墟公立學校</span><nav><a href="#review">方案審閱</a><a href="print/A3-review.pdf" download>A3 審閱冊</a></nav></div></header>
+<header><div class="wrap mast"><span class="school">大埔舊墟公立學校</span><nav><a href="#review">方案審閱</a><button type="button" class="navbook" data-book="A3 審閱冊" disabled>A3 審閱冊</button></nav></div></header>
 <main class="wrap"><section class="intro"><div><p class="eyebrow">校園環境設計　／　第四階段</p><h1>輔導及正向教育壁報</h1></div><p>從花園的欣賞卡，到輔導室的心情信箱。<br>查看兩幅壁報的場景銜接及社工張貼位置。</p></section>
 <div class="gallery" id="gallery"></div>
 <section id="review"><div class="sectionhead"><div><p class="eyebrow">設計審閱</p><h2 id="boardTitle"></h2></div><button id="compare">比較兩種排版</button></div>
@@ -7,8 +7,8 @@
 <div class="canvasbox"><div class="toolbar"><div class="tabs" id="views" aria-label="預覽內容"></div><button id="zoom">放大預覽</button></div><div id="art"></div><div class="caption"><span id="viewNote"></span><span id="scale"></span></div></div>
 <div class="actions"><div><b id="net"></b><p id="spec"></p></div><div class="row"><button id="edit">編輯標題</button><button class="primary" id="download">下載此款印刷 PDF</button></div></div><p class="message" id="downloadStatus" role="status"></p>
 <section id="editor" hidden><div class="sectionhead"><div><p class="eyebrow">第四階段　／　此款方案</p><h3>編輯標題</h3></div><button id="closeEdit">收起</button></div><div class="editrow"><label>選擇標題<select id="field"></select></label><label>標題文字<input id="value" autocomplete="off" maxlength="160" aria-describedby="hint"></label></div><p id="hint" role="status"></p><div class="row"><button id="erase">清除文字</button><button id="restore">還原原文</button></div><p class="small">有效修改會自動儲存在此瀏覽器。轉發網址會開啟定稿，分享改字版本請下載印刷 PDF。</p></section></section>
-<section class="book"><div><p class="eyebrow">兩幅壁報・四款方案</p><h2>A3 設計審閱冊</h2><p>12 頁定稿審閱冊，收錄背景近看、張貼模擬及人物保護區核對。</p></div><a class="button" href="print/A3-review.pdf" download>下載 A3 審閱冊</a></section></main>
+<section class="book"><div><p class="eyebrow">兩幅壁報・四款方案</p><h2>A3 設計審閱冊</h2><p>12 頁審閱冊會套用四款方案在此瀏覽器已儲存的標題，並保留第三階段底稿作對照。</p></div><button type="button" data-book="下載 A3 審閱冊" disabled>下載 A3 審閱冊</button></section><p id="bookStatus" role="status" class="message"></p></main>
 <footer><div class="wrap">大埔舊墟公立學校　／　輔導及正向教育壁報</div></footer>
 <dialog id="compareDialog"><div class="dialoghead"><div><p class="eyebrow">第四階段　／　同板面比例</p><h2 id="compareTitle"></h2></div><button data-close>關閉</button></div><div class="comparegrid" id="pair"></div></dialog>
 <dialog id="zoomDialog"><div class="dialoghead"><h3 id="zoomTitle">放大預覽</h3><div class="row"><button id="minus" aria-label="縮小">−</button><output id="factor"></output><button id="plus" aria-label="放大">＋</button><button data-close>關閉</button></div></div><div id="pan"><div id="enlarged"></div></div></dialog>
-<script type="module" src="app.js"></script></body></html>
+<script type="module" src="app.js?v=book2"></script></body></html>

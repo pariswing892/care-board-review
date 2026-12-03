@@ -70,12 +70,8 @@ async function fontData(useFull){
 }
 async function pdfLibrary(){if(window.PDFLib)return PDFLib;await new Promise((ok,no)=>{const s=document.createElement('script');s.src='lib/pdf-lib.min.js';s.onload=ok;s.onerror=no;document.head.append(s)});return PDFLib}
 function save(url,name){const a=document.createElement('a');a.href=url;a.download=name;document.body.append(a);a.click();a.remove()}
-async function exportPDF(){
- if(pending||invalid)return;const b=selected,edits={...changes[b.id]};const name=b.title+'-'+b.layout+'-'+b.w+'x900mm.pdf';
- if(!Object.keys(edits).length){save('print/'+b.id+'-master.pdf',name);$('#downloadStatus').textContent='已開始下載原尺寸定稿。印刷請選實際大小（100%）。';return}
- pending=true;$('#download').disabled=true;$('#downloadStatus').textContent='正在製作原尺寸 PDF，請稍候…';
- try{
- const s=svg(b),lib=await pdfLibrary();const doc=await lib.PDFDocument.load(await (await get('print/'+b.id+'-blank.pdf')).arrayBuffer());const page=doc.getPage(0),pt=72/25.4;
+async function rasterTitles(b,edits,resolution,emit){
+ const s=svg(b);
  const mount=document.createElement('div');mount.style.cssText='position:fixed;left:-20000px;top:0;pointer-events:none';document.body.append(mount);s.setAttribute('width',b.w);s.setAttribute('height','900');mount.append(s);
  try{
  for(const f of b.fields){
@@ -84,14 +80,82 @@ async function exportPDF(){
    const typ=fieldEl.querySelector('text');const cs=getComputedStyle(typ);await document.fonts.load(cs.fontSize+' '+cs.fontFamily,text);
    const bb=fieldEl.getBBox(),padding=f.key==='main'?10:4;
    const x=Math.max(0,Math.floor(bb.x-padding)),y=Math.max(0,Math.floor(bb.y-padding)),w=Math.min(b.w-x,Math.ceil(bb.x+bb.width+padding)-x),h=Math.min(900-y,Math.ceil(bb.y+bb.height+padding)-y);
-   const one=s.cloneNode(false);const factor=Math.min(10,4096/w);one.setAttribute('width',Math.ceil(w*factor));one.setAttribute('height',Math.ceil(h*factor));one.setAttribute('viewBox',[x,y,w,h].join(' '));one.setAttribute('preserveAspectRatio','none');one.append(s.querySelector('defs').cloneNode(true));
+   const one=s.cloneNode(false);const factor=Math.min(resolution,4096/w);one.setAttribute('width',Math.ceil(w*factor));one.setAttribute('height',Math.ceil(h*factor));one.setAttribute('viewBox',[x,y,w,h].join(' '));one.setAttribute('preserveAspectRatio','none');one.append(s.querySelector('defs').cloneNode(true));
    const dup=fieldEl.cloneNode(true);const cn=f.key!=='en';const useKai=cn||/[^\x00-\x7f]/.test(text);
    if(useKai){const ft=await fontData([...text].some(c=>!subset.includes(c)));const sty=document.createElementNS(ns,'style');sty.textContent='@font-face{font-family:Embedded;src:url('+ft+') format("woff2")}';one.prepend(sty);for(const t of dup.querySelectorAll('text'))t.setAttribute('font-family',cn?'Embedded,serif':'Georgia,Embedded,serif')}
    one.append(dup);const url=URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(one)],{type:'image/svg+xml;charset=utf-8'}));
-   try{const img=new Image();img.src=url;await img.decode();const canvas=document.createElement('canvas');canvas.width=Number(one.getAttribute('width'));canvas.height=Number(one.getAttribute('height'));canvas.getContext('2d').drawImage(img,0,0);const blob=await new Promise((res,rej)=>canvas.toBlob(v=>v?res(v):rej(Error('影像輸出失敗'))));const embedded=await doc.embedPng(await blob.arrayBuffer());page.drawImage(embedded,{x:x*pt,y:(900-y-h)*pt,width:w*pt,height:h*pt});canvas.width=canvas.height=1}finally{URL.revokeObjectURL(url)}
+   try{const img=new Image();img.src=url;await img.decode();const canvas=document.createElement('canvas');canvas.width=Number(one.getAttribute('width'));canvas.height=Number(one.getAttribute('height'));canvas.getContext('2d').drawImage(img,0,0);const blob=await new Promise((res,rej)=>canvas.toBlob(v=>v?res(v):rej(Error('影像輸出失敗'))));await emit(await blob.arrayBuffer(),{x,y,w,h});canvas.width=canvas.height=1}finally{URL.revokeObjectURL(url)}
  }
  }finally{mount.remove()}
+}
+async function exportPDF(){
+ if(pending||invalid)return;const b=selected,edits={...changes[b.id]};const name=b.title+'-'+b.layout+'-'+b.w+'x900mm.pdf';
+ if(!Object.keys(edits).length){save('print/'+b.id+'-master.pdf',name);$('#downloadStatus').textContent='已開始下載原尺寸定稿。印刷請選實際大小（100%）。';return}
+ pending=true;$('#download').disabled=true;$('#downloadStatus').textContent='正在製作原尺寸 PDF，請稍候…';
+ try{
+ const lib=await pdfLibrary();const doc=await lib.PDFDocument.load(await (await get('print/'+b.id+'-blank.pdf')).arrayBuffer());const page=doc.getPage(0),pt=72/25.4;
+ await rasterTitles(b,edits,10,async(bytes,{x,y,w,h})=>{
+   const image=await doc.embedPng(bytes);
+   page.drawImage(image,{x:x*pt,y:(900-y-h)*pt,width:w*pt,height:h*pt});
+ });
  const bytes=await doc.save();const url=URL.createObjectURL(new Blob([bytes],{type:'application/pdf'}));save(url,name);setTimeout(()=>URL.revokeObjectURL(url),120000);$('#downloadStatus').textContent='已產生含本機修改的印刷 PDF。印刷請選實際大小（100%）。'
  }catch(e){console.error(e);$('#downloadStatus').textContent='PDF 製作未完成，請檢查連線後重試。'}finally{pending=false;$('#download').disabled=invalid}
 }
+const bookButtons=[...document.querySelectorAll('[data-book]')];
+const bookStatus=$('#bookStatus');
+async function headingImage(doc,title){
+ if(!title)return null;
+ const size=81, face=size+'px CareKai,CareFull,serif';
+ await document.fonts.load(face,title);
+ const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');ctx.font=face;
+ canvas.width=Math.ceil(ctx.measureText(title).width)+12;canvas.height=120;
+ ctx.font=face;ctx.fillStyle='#304c41';ctx.fillText(title,6,88);
+ const blob=await new Promise((ok,no)=>canvas.toBlob(b=>b?ok(b):no(Error('章名輸出失敗'))));
+ return doc.embedPng(await blob.arrayBuffer());
+}
+async function downloadBook(){
+ if(bookButtons.some(button=>button.disabled))return;
+ const snapshot=Object.fromEntries(boards.map(b=>[b.id,{...changes[b.id]}]));
+ if(!boards.some(b=>Object.keys(snapshot[b.id]).length)){
+   save('print/A3-review.pdf','輔導及正向教育壁報・A3審閱冊.pdf');
+   bookStatus.textContent='已開始下載 12 頁 A3 審閱冊。';return;
+ }
+ const status=msg=>{bookStatus.textContent=msg;bookButtons.forEach(b=>b.textContent=msg)};
+ bookButtons.forEach(b=>b.disabled=true);
+ try{
+   status('正在載入審閱冊…');
+   const [lib,layout,base]=await Promise.all([pdfLibrary(),get('media/book-layout.json').then(r=>r.json()),get('print/A3-template.pdf').then(r=>r.arrayBuffer())]);
+   const doc=await lib.PDFDocument.load(base),pages=doc.getPages(),pt=72/25.4;
+   if(pages.length!==12||layout.length!==pages.length)throw Error('審閱冊頁數錯誤');
+   for(const [index,b] of boards.entries()){
+     status('正在製作 '+(index+1)+' / 4 款…');
+     const edits=snapshot[b.id],chapter=layout.map((entry,i)=>({...entry,page:pages[i]})).filter(e=>e.board===b.id);
+     const heading=await headingImage(doc,edits.main??b.title);
+     for(const {page} of chapter)if(heading){
+       page.drawImage(heading,{x:12*pt-2,y:267*pt-(120-88)/3,width:heading.width/3,height:heading.height/3});
+     }
+     await rasterTitles(b,edits,4,async(bytes,{x,y,w,h})=>{
+       const image=await doc.embedPng(bytes);
+       for(const {page,places} of chapter)for(const {origin:[ox,oy],scale:[sx,sy],clip:[cx,cy,cw,ch]} of places){
+         const left=ox+x*sx,bottom=oy-(y+h)*sy,width=w*sx,height=h*sy;
+         if(left>=cx+cw||left+width<=cx||bottom>=cy+ch||bottom+height<=cy)continue;
+         page.pushOperators(lib.pushGraphicsState(),lib.rectangle(cx,cy,cw,ch),lib.clip(),lib.endPath());
+         page.drawImage(image,{x:left,y:bottom,width,height});
+         page.pushOperators(lib.popGraphicsState());
+       }
+     });
+   }
+   const url=URL.createObjectURL(new Blob([await doc.save()],{type:'application/pdf'}));
+   save(url,'輔導及正向教育壁報・本機修訂・A3審閱冊.pdf');setTimeout(()=>URL.revokeObjectURL(url),120000);
+   bookStatus.textContent='已產生 12 頁 A3 審閱冊，包含四款方案在本機儲存的標題。';
+ }catch(error){console.error(error);bookStatus.textContent='審閱冊未能產生，請檢查連線後再試。';bookStatus.scrollIntoView({block:'nearest'})}
+ finally{bookButtons.forEach(b=>{b.disabled=false;b.textContent=b.dataset.book})}
+}
+bookButtons.forEach(b=>{b.disabled=false;b.onclick=downloadBook});
+window.addEventListener('storage',e=>{
+ for(const b of boards)if(e.key===null||e.key===key(b.id))changes[b.id]=saved(b);
+ if(e.key===null||e.key===key(selected.id)){
+   paint();if(!$('#editor').hidden)readField();
+ }
+});
 $('#download').onclick=exportPDF;paint();
